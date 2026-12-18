@@ -1,0 +1,2104 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Trade Planner Pro + Portfolio &amp; Alerts</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans Thai -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', 'Inter', 'sans-serif'],
+            mono: ['Inter', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#0b1120',
+              900: '#0f172a',
+              800: '#1e293b',
+              700: '#334155',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] { -moz-appearance: textfield; }
+    #plan-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-y;
+      cursor: crosshair;
+    }
+    #donut-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-violet-500/30 selection:text-violet-200 pb-20">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- Main Wrapper -->
+  <div class="max-w-6xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6">
+
+    <!-- ==================== TOP HEADER ==================== -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-5">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 via-indigo-600 to-emerald-500 flex items-center justify-center shadow-lg shadow-violet-500/20 shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M17 7h4v4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex flex-wrap items-center gap-2">
+            Stock Trade Planner Pro
+            <span id="cloud-status-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              ☁️ กำลังเชื่อมต่อ...
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400">วางแผนเทรด • กราฟแท่งเทียน • ติดตามพอร์ต • แจ้งเตือนราคา</p>
+        </div>
+      </div>
+
+      <!-- Global Controls: FX Rate, Fee Toggle, Notification Bell -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-navy-900 border border-slate-800 rounded-xl px-3 py-1.5">
+          <span class="text-xs text-slate-400 whitespace-nowrap">1 USD =</span>
+          <input id="global-fx" type="number" step="0.05" value="34.00"
+            class="w-16 bg-navy-950 border border-slate-700 rounded-lg px-2 py-1 text-right text-sm font-semibold text-emerald-400 focus:outline-none focus:border-violet-500" />
+          <span class="text-xs text-slate-400">฿</span>
+        </div>
+
+        <label class="flex items-center gap-2 bg-navy-900 border border-slate-800 rounded-xl px-3 py-2 cursor-pointer select-none hover:border-slate-700 transition">
+          <input id="global-fee-toggle" type="checkbox" class="w-4 h-4 rounded accent-violet-500 cursor-pointer" />
+          <span class="text-xs text-slate-300 whitespace-nowrap">หักค่าธรรมเนียม (~1.2%)</span>
+        </label>
+
+        <!-- Notification Bell -->
+        <button type="button" id="header-bell-btn" title="ดูแจ้งเตือนราคา"
+          class="relative p-2.5 rounded-xl bg-navy-900 border border-slate-800 hover:border-violet-500/60 text-slate-300 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span id="bell-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-lg shadow-rose-500/40">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== 4-TAB MAIN NAVIGATION ==================== -->
+    <nav class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 bg-navy-900 border border-slate-800 rounded-2xl mb-6 sticky top-2 z-30 backdrop-blur-md bg-navy-900/95 shadow-xl shadow-black/30">
+      <button type="button" data-main-tab="planner"
+        class="main-tab-btn py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-violet-600 text-white shadow-md shadow-violet-600/20 flex items-center justify-center gap-1.5">
+        <span>📈</span><span>วางแผนเทรด &amp; กราฟ</span>
+      </button>
+      <button type="button" data-main-tab="portfolio"
+        class="main-tab-btn py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800/60 flex items-center justify-center gap-1.5">
+        <span>💼</span><span>พอร์ตของฉัน</span>
+      </button>
+      <button type="button" data-main-tab="alerts"
+        class="main-tab-btn py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800/60 flex items-center justify-center gap-1.5">
+        <span>🔔</span><span>แจ้งเตือนราคา</span>
+        <span id="tab-alert-count" class="hidden text-[10px] px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-bold">0</span>
+      </button>
+      <button type="button" data-main-tab="journal"
+        class="main-tab-btn py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800/60 flex items-center justify-center gap-1.5">
+        <span>📒</span><span>บันทึกการเทรด</span>
+      </button>
+    </nav>
+
+    <!-- =============================================================== -->
+    <!-- TAB 1: วางแผนเทรด & กราฟ (TRADE PLANNER & CHARTS)              -->
+    <!-- =============================================================== -->
+    <section id="view-planner" class="space-y-5">
+
+      <!-- Smart Paste Box (Collapsible) -->
+      <div class="bg-navy-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg shadow-black/20">
+        <button type="button" id="toggle-paste-btn"
+          class="w-full flex items-center justify-between px-4 sm:px-5 py-3 text-left hover:bg-slate-800/40 transition-colors">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-violet-500/15 text-violet-400 flex items-center justify-center text-sm">✨</span>
+            <div>
+              <h2 class="text-sm font-semibold text-white">วางข้อมูลหุ้นอัจฉริยะ (Smart Paste)</h2>
+              <p class="text-xs text-slate-400">ก๊อปข้อความจาก Dime!, Yahoo Finance หรือ TradingView มาวางเพื่อดึงชื่อหุ้น ราคา และแนวรับ-แนวต้านอัตโนมัติ</p>
+            </div>
+          </div>
+          <svg id="paste-chevron" class="w-5 h-5 text-slate-400 transition-transform duration-200 rotate-180 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+
+        <div id="paste-body" class="px-4 sm:px-5 pb-4 pt-1 border-t border-slate-800/70">
+          <textarea id="smart-paste-input" rows="2"
+            placeholder="ตัวอย่าง: NVDA $137.77 52-week range 118.25 - 243.37 Support 125 Resistance 158"
+            class="w-full bg-navy-950 border border-slate-700/80 rounded-xl p-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-violet-500 resize-none mt-2"></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2.5 mt-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs text-slate-400 mr-1">ตัวอย่างด่วน:</span>
+              <button type="button" data-sample="NVDA" class="sample-btn text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">NVDA ($137.77)</button>
+              <button type="button" data-sample="JPM" class="sample-btn text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">JPM ($300.90)</button>
+              <button type="button" data-sample="TSM" class="sample-btn text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">TSM ($357.07)</button>
+              <button type="button" data-sample="RKLB" class="sample-btn text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">RKLB ($28.50)</button>
+            </div>
+            <button type="button" id="parse-btn"
+              class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 active:scale-[0.98] text-white text-sm font-semibold shadow-lg shadow-violet-600/25 transition flex items-center gap-1.5">
+              ⚡ ดึงข้อมูลอัตโนมัติ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Candlestick Chart + Live TradingView -->
+      <div class="bg-navy-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl shadow-black/25">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 sm:px-5 py-3 border-b border-slate-800">
+          <div class="flex items-center gap-1.5 bg-navy-950 p-1 rounded-xl border border-slate-800 self-start">
+            <button type="button" id="chart-tab-plan"
+              class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-violet-600 text-white shadow transition">
+              🕯️ กราฟแท่งเทียนแผนเทรด
+            </button>
+            <button type="button" id="chart-tab-tv"
+              class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition">
+              📡 กราฟจริง TradingView
+            </button>
+          </div>
+
+          <!-- Plan Chart Controls -->
+          <div id="plan-chart-toolbar" class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="toggle-ema20" class="px-2.5 py-1 rounded-lg text-xs font-semibold border bg-sky-500/15 text-sky-300 border-sky-500/40 transition">EMA 20</button>
+            <button type="button" id="toggle-ema50" class="px-2.5 py-1 rounded-lg text-xs font-semibold border bg-amber-500/15 text-amber-300 border-amber-500/40 transition">EMA 50</button>
+            <button type="button" id="toggle-vol" class="px-2.5 py-1 rounded-lg text-xs font-semibold border bg-slate-700/60 text-slate-200 border-slate-600 transition">Volume</button>
+            <select id="chart-scenario" class="bg-navy-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-violet-500">
+              <option value="hammer">จำลอง: รีบาวด์แนวรับ/แท่งค้อน</option>
+              <option value="uptrend">จำลอง: ขาขึ้นพักตัว</option>
+              <option value="sideways">จำลอง: ไซด์เวย์ในกรอบ</option>
+            </select>
+          </div>
+
+          <!-- TV Chart Controls -->
+          <div id="tv-chart-toolbar" class="hidden flex items-center gap-2">
+            <span class="text-xs text-slate-400">หุ้น: <strong id="tv-ticker-lbl" class="text-white">NVDA</strong></span>
+            <button type="button" id="reload-tv-btn" class="px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">🔄 โหลดใหม่</button>
+          </div>
+        </div>
+
+        <!-- Canvas Chart Panel -->
+        <div id="panel-chart-plan">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-2 bg-navy-950/60 border-b border-slate-800/70 text-[11px]">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="font-bold text-white text-xs" id="canvas-ticker-title">NVDA • แผนเข้าซื้อ</span>
+              <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span> TP</span>
+              <span class="flex items-center gap-1 text-cyan-400"><span class="w-2.5 h-0.5 bg-cyan-400 inline-block"></span> Entry</span>
+              <span class="flex items-center gap-1 text-rose-400"><span class="w-2.5 h-0.5 bg-rose-400 inline-block"></span> SL</span>
+            </div>
+            <div id="ohlc-readout" class="font-mono text-[11px] text-slate-300 flex flex-wrap gap-2">
+              <span>แตะหรือเลื่อนเมาส์บนกราฟเพื่อดูค่า OHLC</span>
+            </div>
+          </div>
+          <div id="canvas-wrapper" class="relative w-full h-[300px] sm:h-[370px] bg-navy-950">
+            <canvas id="plan-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- TradingView Live Panel -->
+        <div id="panel-chart-tv" class="hidden w-full h-[380px] sm:h-[440px] bg-navy-950">
+          <div id="tv-widget-container" class="w-full h-full"></div>
+        </div>
+      </div>
+
+      <!-- Sub-Mode Toggle: Buy Planner vs Sell/DCA -->
+      <div class="grid grid-cols-2 gap-2 p-1.5 bg-navy-900 border border-slate-800 rounded-2xl">
+        <button type="button" id="subtab-buy-btn"
+          class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-emerald-600/90 text-white shadow">
+          🟢 วางแผนเข้าซื้อ (Buy Planner)
+        </button>
+        <button type="button" id="subtab-sell-btn"
+          class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800/60">
+          🔄 วางแผนขาย / ถัวหุ้นเดิม (Sell &amp; DCA)
+        </button>
+      </div>
+
+      <!-- SUB-MODE 1: BUY PLANNER -->
+      <div id="subpanel-buy" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Buy Inputs -->
+        <div class="lg:col-span-5 bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 h-fit">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <span class="w-2 h-5 rounded-full bg-violet-500"></span> ตั้งค่าแผนเข้าซื้อ
+            </h3>
+            <button type="button" id="auto-calc-levels-btn"
+              class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-violet-300 border border-slate-700 transition">
+              ⚡ คำนวณราคาอัตโนมัติ
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-style="swing" class="style-btn px-2 py-2 rounded-xl text-xs font-semibold border transition text-center bg-slate-800/70 border-slate-700 text-slate-300">
+              สวิงเทรด<br><span class="text-[10px] font-normal opacity-80">3–5 วัน</span>
+            </button>
+            <button type="button" data-style="medium" class="style-btn px-2 py-2 rounded-xl text-xs font-semibold border transition text-center bg-violet-600/20 border-violet-500 text-violet-200">
+              เล่นรอบ<br><span class="text-[10px] font-normal opacity-80">3 เดือน</span>
+            </button>
+            <button type="button" data-style="custom" class="style-btn px-2 py-2 rounded-xl text-xs font-semibold border transition text-center bg-slate-800/70 border-slate-700 text-slate-300">
+              กำหนดเอง<br><span class="text-[10px] font-normal opacity-80">Custom</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ชื่อหุ้น (Ticker)</label>
+              <input id="buy-ticker" type="text" value="NVDA"
+                class="w-full uppercase bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ราคาปัจจุบัน (USD)</label>
+              <input id="buy-price" type="number" step="0.01" value="137.77"
+                class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-violet-500" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs text-slate-400">งบประมาณลงทุน</label>
+              <div class="inline-flex rounded-lg bg-navy-950 border border-slate-700 p-0.5 text-[11px]">
+                <button type="button" id="buy-curr-thb" class="px-2 py-0.5 rounded-md bg-violet-600 text-white font-semibold">THB ฿</button>
+                <button type="button" id="buy-curr-usd" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-white">USD $</button>
+              </div>
+            </div>
+            <input id="buy-budget" type="number" step="100" value="20000"
+              class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-violet-500" />
+            <p id="buy-budget-converted" class="text-[11px] text-slate-400 mt-1 text-right">≈ $588.24 USD</p>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">สูตรแบ่ง 3 ไม้</label>
+            <select id="buy-split" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="20-30-50">20% / 30% / 50% — ปลอดภัย (เน้นช้อนตอนย่อ)</option>
+              <option value="30-30-40">30% / 30% / 40% — สมดุล</option>
+              <option value="40-30-30">40% / 30% / 30% — รันเทรนด์ (เข้าไว)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] text-cyan-400 mb-0.5">ไม้ที่ 1 (USD)</label>
+              <input id="buy-t1" type="number" step="0.01" value="135.00" class="w-full bg-navy-950 border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-cyan-400" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-cyan-400 mb-0.5">ไม้ที่ 2 (USD)</label>
+              <input id="buy-t2" type="number" step="0.01" value="130.00" class="w-full bg-navy-950 border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-cyan-400" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-cyan-400 mb-0.5">ไม้ที่ 3 (แนวรับ)</label>
+              <input id="buy-t3" type="number" step="0.01" value="125.00" class="w-full bg-navy-950 border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-cyan-400" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] text-emerald-300 mb-0.5">TP1 (USD)</label>
+              <input id="buy-tp1" type="number" step="0.01" value="148.00" class="w-full bg-navy-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-emerald-400 mb-0.5">TP2 (USD)</label>
+              <input id="buy-tp2" type="number" step="0.01" value="158.00" class="w-full bg-navy-950 border border-emerald-500/60 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-rose-400 mb-0.5">Stop Loss</label>
+              <input id="buy-sl" type="number" step="0.01" value="119.00" class="w-full bg-navy-950 border border-rose-500/50 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-rose-400" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Buy Outputs -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-3.5">
+              <p class="text-[11px] text-slate-400">ต้นทุนเฉลี่ย (Avg)</p>
+              <p id="kpi-avg-cost" class="text-lg font-extrabold text-cyan-300 font-mono mt-0.5">$128.37</p>
+              <p id="kpi-total-shares" class="text-[11px] text-slate-400 mt-0.5">~4.5823 หุ้น</p>
+            </div>
+            <div class="bg-navy-900 border border-emerald-500/30 rounded-2xl p-3.5">
+              <p class="text-[11px] text-emerald-400 font-semibold">เป้ากำไร TP2</p>
+              <p id="kpi-tp2-thb" class="text-lg font-extrabold text-emerald-400 mt-0.5">+4,615 ฿</p>
+              <p id="kpi-tp1-thb" class="text-[11px] text-emerald-300/80 mt-0.5">TP1: +3,058 ฿</p>
+            </div>
+            <div class="bg-navy-900 border border-rose-500/30 rounded-2xl p-3.5">
+              <p class="text-[11px] text-rose-400 font-semibold">ตัดขาดทุน (SL)</p>
+              <p id="kpi-sl-thb" class="text-lg font-extrabold text-rose-400 mt-0.5">-1,460 ฿</p>
+              <p id="kpi-sl-usd" class="text-[11px] text-rose-300/80 font-mono mt-0.5">-$42.94 (-7.3%)</p>
+            </div>
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-3.5 flex flex-col justify-between">
+              <p class="text-[11px] text-slate-400">Risk : Reward</p>
+              <p id="kpi-rr" class="text-lg font-extrabold text-white font-mono">1 : 3.16</p>
+              <span id="kpi-rr-badge" class="inline-block w-fit text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">คุ้มค่า</span>
+            </div>
+          </div>
+
+          <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="text-sm font-bold text-white">ตารางแบ่ง 3 ไม้เข้าซื้อ</h4>
+              <span id="fee-note-badge" class="hidden text-[11px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/30">หักค่าธรรมเนียม 1.2% แล้ว</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="text-[11px] text-slate-400 border-b border-slate-800">
+                    <th class="pb-2 font-medium">ไม้ที่ (%)</th>
+                    <th class="pb-2 font-medium">ราคาเข้า (USD)</th>
+                    <th class="pb-2 font-medium text-right">งบ (THB / USD)</th>
+                    <th class="pb-2 font-medium text-right">จำนวนหุ้น</th>
+                  </tr>
+                </thead>
+                <tbody id="tranches-tbody" class="text-xs sm:text-sm divide-y divide-slate-800/60"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- One-Click Actions -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button type="button" id="save-buy-btn"
+              class="py-2.5 px-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-violet-600/20 transition flex items-center justify-center gap-1.5">
+              💾 บันทึกแผนนี้
+            </button>
+            <button type="button" id="create-alerts-from-plan-btn"
+              class="py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+              🔔 สร้างแจ้งเตือนจากแผนนี้
+            </button>
+            <button type="button" id="copy-buy-btn"
+              class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+              📋 คัดลอกสรุปแผน
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-MODE 2: SELL & DCA PLANNER -->
+      <div id="subpanel-sell" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 h-fit">
+          <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-emerald-500"></span> คำนวณขาย / ถัวหุ้นเดิม
+          </h3>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ชื่อหุ้น (Ticker)</label>
+              <input id="sell-ticker" type="text" value="NVDA" class="w-full uppercase bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">จำนวนหุ้นเดิม</label>
+              <input id="sell-shares" type="number" step="0.0001" value="15.5742" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-violet-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ต้นทุนเฉลี่ยเดิม (USD)</label>
+              <input id="sell-old-cost" type="number" step="0.01" value="153.95" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-cyan-400 mb-1">ราคาซื้อถัวเพิ่ม (USD)</label>
+              <input id="sell-add-price" type="number" step="0.01" value="137.77" class="w-full bg-navy-950 border border-cyan-500/40 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-cyan-400" />
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs text-violet-300">งบซื้อถัวเพิ่ม (ใส่ 0 ถ้าไม่ถัว)</label>
+              <div class="inline-flex rounded-lg bg-navy-950 border border-slate-700 p-0.5 text-[11px]">
+                <button type="button" id="sell-curr-thb" class="px-2 py-0.5 rounded-md bg-violet-600 text-white font-semibold">THB ฿</button>
+                <button type="button" id="sell-curr-usd" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-white">USD $</button>
+              </div>
+            </div>
+            <input id="sell-add-budget" type="number" step="100" value="20000" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-violet-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-emerald-400 mb-1">ราคาเป้าหมายที่อยากขาย (USD)</label>
+            <input id="sell-target-price" type="number" step="0.01" value="170.00" class="w-full bg-navy-950 border border-emerald-500/50 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div class="bg-navy-900 border border-cyan-500/35 rounded-2xl p-4">
+              <p class="text-[11px] text-cyan-300">ต้นทุนเฉลี่ยใหม่</p>
+              <p id="sell-res-new-avg" class="text-xl font-extrabold text-white font-mono mt-1">$150.79</p>
+              <p id="sell-res-be-diff" class="text-[11px] text-emerald-400 mt-0.5">ลดทุนลง -$3.16</p>
+            </div>
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4">
+              <p class="text-[11px] text-slate-400">จำนวนหุ้นรวมใหม่</p>
+              <p id="sell-res-new-shares" class="text-xl font-extrabold text-white font-mono mt-1">19.8436</p>
+              <p id="sell-res-added-shares" class="text-[11px] text-slate-400 mt-0.5">+4.2696 หุ้น</p>
+            </div>
+            <div class="col-span-2 sm:col-span-1 bg-navy-900 border border-amber-500/30 rounded-2xl p-4">
+              <p class="text-[11px] text-amber-300">จุดคุ้มทุน (Breakeven)</p>
+              <p id="sell-res-breakeven" class="text-xl font-extrabold text-amber-300 font-mono mt-1">$150.79</p>
+              <p id="sell-res-be-pct" class="text-[11px] text-slate-400 mt-0.5">ต้องบวก +9.45%</p>
+            </div>
+          </div>
+
+          <div class="bg-navy-900 border border-emerald-500/40 rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-xs text-slate-400">ผลลัพธ์สุทธิเมื่อขายที่ <span id="sell-res-target-lbl" class="text-emerald-400 font-mono font-bold">$170.00</span></p>
+                <div class="flex items-baseline gap-3 mt-1">
+                  <span id="sell-res-net-thb" class="text-2xl sm:text-3xl font-extrabold text-emerald-400">+12,962 ฿</span>
+                  <span id="sell-res-net-usd" class="text-sm font-mono font-semibold text-emerald-300">(+$381.24)</span>
+                </div>
+              </div>
+              <div id="sell-res-roi-badge" class="px-3.5 py-1.5 rounded-xl text-sm font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">+12.74%</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" id="save-sell-btn" class="py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold shadow-lg shadow-violet-600/20 transition">💾 บันทึกแผนนี้</button>
+            <button type="button" id="copy-sell-btn" class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-semibold transition">📋 คัดลอกสรุปแผนขาย/ถัว</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- TAB 2: พอร์ตของฉัน (MY PORTFOLIO TRACKER)                       -->
+    <!-- =============================================================== -->
+    <section id="view-portfolio" class="hidden space-y-6">
+
+      <!-- Portfolio Top Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">พอร์ตการลงทุนของฉัน (US Portfolio)</h2>
+          <p class="text-xs text-slate-400">ติดตามมูลค่าพอร์ต กำไร/ขาดทุน และสัดส่วนการกระจายความเสี่ยง</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="load-default-port-btn"
+            class="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs sm:text-sm font-semibold transition">
+            ⚡ โหลดข้อมูลพอร์ตเริ่มต้น
+          </button>
+          <button type="button" id="open-add-holding-btn"
+            class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-violet-600/20 transition">
+            ➕ เพิ่มหุ้นในพอร์ต
+          </button>
+        </div>
+      </div>
+
+      <!-- Portfolio Summary KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">มูลค่าพอร์ตรวม (รวมเงินสด)</p>
+          <p id="port-kpi-total-thb" class="text-xl sm:text-2xl font-extrabold text-white mt-1">0 ฿</p>
+          <p id="port-kpi-total-usd" class="text-xs font-mono text-slate-400 mt-0.5">$0.00 USD</p>
+        </div>
+        <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-slate-400">เงินสด USD คงเหลือ</p>
+            <button type="button" id="edit-cash-btn" class="text-[11px] text-violet-400 hover:underline">แก้ไข</button>
+          </div>
+          <p id="port-kpi-cash-thb" class="text-xl sm:text-2xl font-extrabold text-cyan-300 mt-1">0 ฿</p>
+          <p id="port-kpi-cash-usd" class="text-xs font-mono text-slate-400 mt-0.5">$0.00 USD</p>
+        </div>
+        <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">กำไร/ขาดทุนรวม (Unrealized)</p>
+          <p id="port-kpi-pl-thb" class="text-xl sm:text-2xl font-extrabold text-emerald-400 mt-1">0 ฿</p>
+          <p id="port-kpi-pl-usd" class="text-xs font-mono text-slate-400 mt-0.5">$0.00 (0.00%)</p>
+        </div>
+        <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">จำนวนสินทรัพย์</p>
+          <p id="port-kpi-count" class="text-xl sm:text-2xl font-extrabold text-white mt-1">0 รายการ</p>
+          <p id="port-kpi-cash-pct" class="text-xs text-slate-400 mt-0.5">สัดส่วนเงินสด 0%</p>
+        </div>
+      </div>
+
+      <!-- Inline Cash Editor (hidden by default) -->
+      <div id="cash-editor-box" class="hidden bg-navy-900 border border-violet-500/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="text-sm font-semibold text-white">💵 แก้ไขเงินสด Dime! USD คงเหลือ:</span>
+          <input id="port-cash-input" type="number" step="0.01" value="1434.14"
+            class="w-36 bg-navy-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono font-bold text-cyan-300 focus:outline-none focus:border-violet-500" />
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="save-cash-btn" class="px-4 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">บันทึก</button>
+          <button type="button" id="cancel-cash-btn" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs">ยกเลิก</button>
+        </div>
+      </div>
+
+      <!-- Add/Edit Holding Form (hidden by default) -->
+      <div id="holding-form-box" class="hidden bg-navy-900 border border-violet-500/50 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 id="holding-form-title" class="text-sm sm:text-base font-bold text-white">➕ เพิ่มหุ้นในพอร์ต</h3>
+          <button type="button" id="close-holding-form" class="text-xs text-slate-400 hover:text-white">✕ ปิด</button>
+        </div>
+        <input type="hidden" id="hf-id" value="" />
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">ชื่อหุ้น (Ticker)</label>
+            <input id="hf-ticker" type="text" placeholder="เช่น NVDA" class="w-full uppercase bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-violet-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">จำนวนหุ้น</label>
+            <input id="hf-shares" type="number" step="0.000001" placeholder="0.00" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-violet-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">ต้นทุนเฉลี่ย (USD)</label>
+            <input id="hf-avg" type="number" step="0.0001" placeholder="0.00" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-violet-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">ราคาปัจจุบัน (USD)</label>
+            <input id="hf-price" type="number" step="0.01" placeholder="0.00" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-violet-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">กลยุทธ์ (Tag)</label>
+            <select id="hf-tag" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="DCA">DCA (สะสมยาว)</option>
+              <option value="Swing">Swing (เล่นรอบ)</option>
+              <option value="Speculative">Speculative (สายซิ่ง)</option>
+              <option value="Dividend">Dividend (ปันผล)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">หมายเหตุ</label>
+            <input id="hf-note" type="text" placeholder="บันทึกสั้นๆ" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancel-holding-btn" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">ยกเลิก</button>
+          <button type="button" id="save-holding-btn" class="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">💾 บันทึกหุ้น</button>
+        </div>
+      </div>
+
+      <!-- Allocation Donut Chart + Holdings Table -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Donut Chart Card -->
+        <div class="lg:col-span-4 bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white mb-1">สัดส่วนพอร์ต (Allocation)</h3>
+            <p class="text-[11px] text-slate-400 mb-3">รวมเงินสด USD และหุ้นทั้งหมดในพอร์ต</p>
+          </div>
+          <div class="relative w-full h-[210px] flex items-center justify-center">
+            <canvas id="donut-canvas"></canvas>
+          </div>
+          <div id="donut-legend" class="mt-3 space-y-1.5 text-xs"></div>
+          <div id="port-insight-box" class="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed hidden"></div>
+        </div>
+
+        <!-- Holdings List -->
+        <div class="lg:col-span-8 bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+          <h3 class="text-sm font-bold text-white mb-3">รายการหุ้นที่ถือครอง (Holdings)</h3>
+          <div id="holdings-list" class="space-y-3"></div>
+          <p id="holdings-empty-msg" class="text-xs text-slate-500 text-center py-10">
+            ยังไม่มีหุ้นในพอร์ต กดปุ่ม <strong>"⚡ โหลดข้อมูลพอร์ตเริ่มต้น"</strong> เพื่อเริ่มต้นทันที หรือกดเพิ่มหุ้นเองได้เลยครับ
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- TAB 3: แจ้งเตือนราคา (PRICE ALERTS SYSTEM)                      -->
+    <!-- =============================================================== -->
+    <section id="view-alerts" class="hidden space-y-6">
+
+      <!-- Top Bar: Notification Permissions & Sound Toggle -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-navy-900 border border-slate-800 rounded-2xl p-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">🔔 ระบบแจ้งเตือนราคา (Price Alerts)</h2>
+          <p class="text-xs text-slate-400">ตั้งเป้าหมายจุดเข้าซื้อ ทำกำไร หรือตัดขาดทุน พร้อมแจ้งเตือนเสียงและบนอุปกรณ์</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="enable-browser-notif-btn"
+            class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+            📱 เปิดแจ้งเตือนบนอุปกรณ์
+          </button>
+          <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-navy-950 border border-slate-800 cursor-pointer select-none">
+            <input id="alert-sound-toggle" type="checkbox" checked class="w-4 h-4 accent-violet-500 rounded" />
+            <span class="text-xs text-slate-300">🔊 เสียงเตือน</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Create Alert Form -->
+        <div class="lg:col-span-5 bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5 h-fit">
+          <h3 class="text-sm font-bold text-white">➕ สร้างแจ้งเตือนราคาใหม่</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ชื่อหุ้น (Ticker)</label>
+              <input id="af-ticker" type="text" placeholder="เช่น NVDA" class="w-full uppercase bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ราคาเป้าหมาย (USD)</label>
+              <input id="af-price" type="number" step="0.01" placeholder="125.00" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono font-bold text-white focus:outline-none focus:border-violet-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">เงื่อนไข</label>
+              <select id="af-cond" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500">
+                <option value="<=">ราคาลงถึง (&lt;=)</option>
+                <option value=">=">ราคาขึ้นถึง (&gt;=)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ประเภทแจ้งเตือน</label>
+              <select id="af-type" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500">
+                <option value="buy">จุดเข้าซื้อ (Buy Zone)</option>
+                <option value="tp">เป้าทำกำไร (Take Profit)</option>
+                <option value="sl">ตัดขาดทุน (Stop Loss)</option>
+                <option value="general">ทั่วไป (General)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">หมายเหตุ (Note)</label>
+            <input id="af-note" type="text" placeholder="เช่น รอแท่งค้อนกลับตัวที่แนวรับ" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+          </div>
+          <button type="button" id="add-alert-btn"
+            class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold shadow-lg shadow-violet-600/20 transition">
+            🔔 เพิ่มแจ้งเตือนนี้
+          </button>
+
+          <!-- Price Updater & Simulator -->
+          <div class="pt-4 mt-4 border-t border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold text-amber-300">⚡ อัปเดตราคา &amp; ตรวจสอบแจ้งเตือน</h4>
+              <button type="button" id="test-alert-btn" class="text-[11px] px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 font-semibold transition">
+                ทดสอบแจ้งเตือน (Test)
+              </button>
+            </div>
+            <div id="watched-prices-list" class="space-y-2"></div>
+            <button type="button" id="check-alerts-now-btn"
+              class="w-full py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
+              🔍 ตรวจสอบแจ้งเตือนตามราคาที่อัปเดต
+            </button>
+          </div>
+        </div>
+
+        <!-- Active & Triggered Alerts Lists -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Active Alerts -->
+          <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-white">🟢 แจ้งเตือนที่กำลังทำงาน (Active)</h3>
+              <span id="active-alerts-count" class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+            </div>
+            <div id="active-alerts-list" class="space-y-2.5"></div>
+            <p id="active-alerts-empty" class="text-xs text-slate-500 text-center py-6">ยังไม่มีแจ้งเตือนที่ตั้งไว้ ลองสร้างใหม่หรือกด "สร้างแจ้งเตือนจากแผนนี้" ในแท็บแรกได้เลยครับ</p>
+          </div>
+
+          <!-- Triggered History -->
+          <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-white">🚨 ประวัติแจ้งเตือนที่ทำงานแล้ว (Triggered)</h3>
+              <button type="button" id="mark-all-read-btn" class="text-xs text-violet-400 hover:underline hidden">ทำเครื่องหมายว่าอ่านแล้วทั้งหมด</button>
+            </div>
+            <div id="triggered-alerts-list" class="space-y-2.5"></div>
+            <p id="triggered-alerts-empty" class="text-xs text-slate-500 text-center py-5">ยังไม่มีแจ้งเตือนที่ถึงเป้าหมาย</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- TAB 4: บันทึกการเทรด & แผนที่บันทึก (JOURNAL & SAVED PLANS)     -->
+    <!-- =============================================================== -->
+    <section id="view-journal" class="hidden space-y-6">
+
+      <!-- Journal Stats -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">กำไร/ขาดทุนที่ปิดแล้ว (Realized P/L)</p>
+          <p id="j-kpi-pl-thb" class="text-2xl font-extrabold text-emerald-400 mt-1">0 ฿</p>
+          <p id="j-kpi-pl-usd" class="text-xs font-mono text-slate-400 mt-0.5">$0.00 USD</p>
+        </div>
+        <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">อัตราการชนะ (Win Rate)</p>
+          <p id="j-kpi-winrate" class="text-2xl font-extrabold text-white mt-1">0%</p>
+          <p id="j-kpi-wl-ratio" class="text-xs text-slate-400 mt-0.5">ชนะ 0 / แพ้ 0 ไม้</p>
+        </div>
+        <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">รายการบันทึกทั้งหมด</p>
+          <p id="j-kpi-total" class="text-2xl font-extrabold text-violet-300 mt-1">0 รายการ</p>
+          <p id="j-kpi-plans" class="text-xs text-slate-400 mt-0.5">แผนที่บันทึกไว้: 0 แผน</p>
+        </div>
+      </div>
+
+      <!-- Saved Trade Plans (from Tab 1) -->
+      <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm sm:text-base font-bold text-white">📂 แผนการเทรดที่บันทึกไว้ (Saved Plans)</h3>
+          <span id="saved-count" class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+        </div>
+        <div id="saved-plans-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <p id="saved-empty-msg" class="text-xs text-slate-500 text-center py-5">ยังไม่มีแผนที่บันทึกไว้ กดปุ่ม "บันทึกแผนนี้" จากแท็บวางแผนเทรดเพื่อเก็บไว้ดูย้อนหลังได้เลยครับ</p>
+      </div>
+
+      <!-- Trade Journal Form + Log -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 h-fit">
+          <h3 class="text-sm font-bold text-white">✍️ บันทึกประวัติซื้อ-ขายจริง</h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">วันที่</label>
+              <input id="jf-date" type="date" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ชื่อหุ้น</label>
+              <input id="jf-ticker" type="text" placeholder="NVDA" class="w-full uppercase bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-violet-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ฝั่ง</label>
+              <select id="jf-action" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500">
+                <option value="BUY">ซื้อ (BUY)</option>
+                <option value="SELL">ขายทำกำไร/ตัดขาดทุน (SELL)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">จำนวนหุ้น</label>
+              <input id="jf-shares" type="number" step="0.0001" placeholder="1.5" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ราคาที่ทำรายการ (USD)</label>
+              <input id="jf-price" type="number" step="0.01" placeholder="135.00" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">กำไร/ขาดทุนจริง (USD)</label>
+              <input id="jf-pl" type="number" step="0.01" placeholder="เช่น 45.50 หรือ -15" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">เหตุผล / บทเรียนที่ได้</label>
+            <input id="jf-reason" type="text" placeholder="เช่น เข้าซื้อที่แนวรับ EMA 20 ตามแผน" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500" />
+          </div>
+          <button type="button" id="add-journal-btn" class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-semibold transition">
+            ➕ เพิ่มลงสมุดบันทึก
+          </button>
+        </div>
+
+        <div class="lg:col-span-8 bg-navy-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+          <h3 class="text-sm font-bold text-white mb-3">ประวัติการเทรด (Trade Log)</h3>
+          <div id="journal-list" class="space-y-2.5"></div>
+          <p id="journal-empty" class="text-xs text-slate-500 text-center py-8">ยังไม่มีประวัติการเทรด ลองบันทึกไม้แรกของคุณดูครับ</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="mt-8 text-center text-[11px] text-slate-500 max-w-2xl mx-auto leading-relaxed">
+      *หมายเหตุ: แอปพลิเคชันนี้เป็นเครื่องมือช่วยวางแผน จดบันทึก และคำนวณการลงทุนส่วนตัวเท่านั้น ไม่ใช่คำแนะนำการลงทุน (Not Financial Advice) โปรดตรวจสอบราคาจริงจากโบรกเกอร์ก่อนส่งคำสั่งซื้อขายทุกครั้ง
+    </footer>
+  </div>
+
+  <!-- TradingView Widget Script -->
+  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+
+  <!-- Main Application Script with Firebase Firestore -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const $ = (id) => document.getElementById(id);
+
+    // ==================== STATE ====================
+    const state = {
+      mainTab: 'planner',
+      subMode: 'buy',
+      chartTab: 'plan',
+      buyStyle: 'medium',
+      buyCurrency: 'THB',
+      sellCurrency: 'THB',
+      showEma20: true,
+      showEma50: true,
+      showVol: true,
+      scenario: 'hammer',
+      candles: [],
+      hoverIdx: -1,
+      // Persistent Data
+      cashUSD: 1434.14,
+      holdings: [],
+      alerts: [],
+      plans: [],
+      journal: []
+    };
+
+    // Firebase references
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'stock-trade-planner-pro';
+
+    // ==================== FIREBASE INIT ====================
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          setCloudBadge('offline', 'โหมดออฟไลน์ (ชั่วคราว)');
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (currentUser) {
+          setCloudBadge('online', '☁️ ซิงก์คลาวด์แล้ว');
+          subscribeAllCollections();
+        }
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        setCloudBadge('offline', 'โหมดออฟไลน์');
+      }
+    }
+
+    function setCloudBadge(status, text) {
+      const el = $('cloud-status-badge');
+      el.textContent = text;
+      el.className = status === 'online'
+        ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+        : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+    }
+
+    function userCol(name) {
+      return collection(db, 'artifacts', appId, 'users', currentUser.uid, name);
+    }
+    function userDoc(name, id) {
+      return doc(db, 'artifacts', appId, 'users', currentUser.uid, name, String(id));
+    }
+
+    function subscribeAllCollections() {
+      if (!currentUser || !db) return;
+
+      onSnapshot(userCol('holdings'), (snap) => {
+        state.holdings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderPortfolio();
+        renderWatchedPrices();
+      }, (err) => console.error('holdings sync error:', err));
+
+      onSnapshot(userCol('alerts'), (snap) => {
+        state.alerts = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderAlerts();
+        renderWatchedPrices();
+      }, (err) => console.error('alerts sync error:', err));
+
+      onSnapshot(userCol('plans'), (snap) => {
+        state.plans = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderSavedPlans();
+      }, (err) => console.error('plans sync error:', err));
+
+      onSnapshot(userCol('journal'), (snap) => {
+        state.journal = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderJournal();
+      }, (err) => console.error('journal sync error:', err));
+
+      onSnapshot(userDoc('settings', 'main'), (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (typeof data.cashUSD === 'number') state.cashUSD = data.cashUSD;
+          if (typeof data.fx === 'number') $('global-fx').value = data.fx.toFixed(2);
+          renderPortfolio();
+          updatePlannerAll();
+        }
+      }, (err) => console.error('settings sync error:', err));
+    }
+
+    async function cloudSet(colName, id, data) {
+      if (!currentUser || !db) return;
+      try { await setDoc(userDoc(colName, id), data); } catch (e) { console.error(e); }
+    }
+    async function cloudDel(colName, id) {
+      if (!currentUser || !db) return;
+      try { await deleteDoc(userDoc(colName, id)); } catch (e) { console.error(e); }
+    }
+
+    // ==================== UTILITIES ====================
+    const getFX = () => Math.max(1, parseFloat($('global-fx').value) || 34.0);
+    const fmtUSD = (n) => isFinite(n) ? '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '$0.00';
+    const fmtTHB = (n) => isFinite(n) ? Number(n).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + ' ฿' : '0 ฿';
+    const fmtSignedTHB = (n) => (n >= 0 ? '+' : '') + fmtTHB(n);
+    const fmtSignedUSD = (n) => (n >= 0 ? '+$' : '-$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtPct = (n) => (n >= 0 ? '+' : '') + Number(n).toFixed(2) + '%';
+
+    function showToast(msg, type = 'success') {
+      const container = $('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'error'
+        ? 'bg-rose-950/95 border-rose-500/60 text-rose-200'
+        : type === 'alert'
+          ? 'bg-amber-950/95 border-amber-500/70 text-amber-200'
+          : 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${cls}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function copyText(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('คัดลอกสรุปแผนเรียบร้อยแล้ว!');
+      } catch {
+        showToast('ไม่สามารถคัดลอกได้', 'error');
+      }
+    }
+
+    // Pleasant Web Audio Chime
+    function playAlertChime() {
+      if (!$('alert-sound-toggle').checked) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.11);
+          gain.gain.setValueAtTime(0.001, now + i * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.11 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.11);
+          osc.stop(now + i * 0.11 + 0.38);
+        });
+      } catch (e) { console.warn('Audio chime blocked:', e); }
+    }
+
+    function sendBrowserNotif(title, body) {
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(title, { body });
+        }
+      } catch {}
+    }
+
+    // ==================== TAB 1: PLANNER & CANDLESTICK CHART ====================
+    const SAMPLES = {
+      NVDA: { text: 'NVDA $137.77 52-week range 118.25 - 243.37 Support 125 Resistance 158', price: 137.77, t1: 135, t2: 130, t3: 125, tp1: 148, tp2: 158, sl: 119 },
+      JPM:  { text: 'JPM $300.90 52-week range 215.00 - 335.00 Support 290 Resistance 335', price: 300.90, t1: 298, t2: 294, t3: 290, tp1: 320, tp2: 335, sl: 280 },
+      TSM:  { text: 'TSM $357.07 52-week range 240.00 - 410.00 Support 335 Resistance 400', price: 357.07, t1: 352, t2: 344, t3: 335, tp1: 382, tp2: 400, sl: 322 },
+      RKLB: { text: 'RKLB $28.50 52-week range 14.20 - 36.80 Support 25.00 Resistance 35.00', price: 28.50, t1: 27.80, t2: 26.40, t3: 25.00, tp1: 32.00, tp2: 35.00, sl: 23.50 }
+    };
+
+    function getBuyData() {
+      const fx = getFX();
+      const ticker = ($('buy-ticker').value || 'NVDA').trim().toUpperCase();
+      const currentPrice = Math.max(0.01, parseFloat($('buy-price').value) || 100);
+      const rawBudget = Math.max(0, parseFloat($('buy-budget').value) || 0);
+      const budgetUSD = state.buyCurrency === 'THB' ? rawBudget / fx : rawBudget;
+      const budgetTHB = state.buyCurrency === 'THB' ? rawBudget : rawBudget * fx;
+
+      const splitMap = { '20-30-50': [0.2, 0.3, 0.5], '30-30-40': [0.3, 0.3, 0.4], '40-30-30': [0.4, 0.3, 0.3] };
+      const weights = splitMap[$('buy-split').value] || [0.2, 0.3, 0.5];
+      const prices = [
+        Math.max(0.01, parseFloat($('buy-t1').value) || currentPrice * 0.99),
+        Math.max(0.01, parseFloat($('buy-t2').value) || currentPrice * 0.95),
+        Math.max(0.01, parseFloat($('buy-t3').value) || currentPrice * 0.91)
+      ];
+
+      const tranches = weights.map((w, i) => {
+        const usd = budgetUSD * w;
+        return { no: i + 1, pct: Math.round(w * 100), price: prices[i], usd, thb: usd * fx, shares: usd / prices[i] };
+      });
+      const totalShares = tranches.reduce((s, t) => s + t.shares, 0);
+      const avgCost = totalShares > 0 ? budgetUSD / totalShares : currentPrice;
+      const tp1 = Math.max(0.01, parseFloat($('buy-tp1').value) || avgCost * 1.15);
+      const tp2 = Math.max(0.01, parseFloat($('buy-tp2').value) || avgCost * 1.22);
+      const sl = Math.max(0.01, parseFloat($('buy-sl').value) || avgCost * 0.92);
+
+      const feeUSD = $('global-fee-toggle').checked ? budgetUSD * 0.012 : 0;
+      const tp1ProfitUSD = totalShares * (tp1 - avgCost) - feeUSD;
+      const tp2ProfitUSD = totalShares * (tp2 - avgCost) - feeUSD;
+      const slLossUSD = totalShares * (sl - avgCost) - feeUSD;
+      const rr = Math.max(0, tp2 - avgCost) / Math.max(0.0001, avgCost - sl);
+
+      return {
+        fx, ticker, currentPrice, budgetUSD, budgetTHB, tranches, totalShares, avgCost,
+        tp1, tp2, sl, tp1ProfitUSD, tp2ProfitUSD, slLossUSD,
+        tp1Pct: ((tp1 - avgCost) / avgCost) * 100,
+        tp2Pct: ((tp2 - avgCost) / avgCost) * 100,
+        slPct: ((sl - avgCost) / avgCost) * 100,
+        rr
+      };
+    }
+
+    function getSellData() {
+      const fx = getFX();
+      const ticker = ($('sell-ticker').value || 'NVDA').trim().toUpperCase();
+      const oldShares = Math.max(0, parseFloat($('sell-shares').value) || 0);
+      const oldCost = Math.max(0.01, parseFloat($('sell-old-cost').value) || 0);
+      const addPrice = Math.max(0.01, parseFloat($('sell-add-price').value) || oldCost);
+      const rawAddBudget = Math.max(0, parseFloat($('sell-add-budget').value) || 0);
+      const addUSD = state.sellCurrency === 'THB' ? rawAddBudget / fx : rawAddBudget;
+      const targetPrice = Math.max(0.01, parseFloat($('sell-target-price').value) || oldCost * 1.15);
+
+      const addedShares = addPrice > 0 ? addUSD / addPrice : 0;
+      const newShares = oldShares + addedShares;
+      const newTotalCost = (oldShares * oldCost) + addUSD;
+      const newAvg = newShares > 0 ? newTotalCost / newShares : oldCost;
+      const feeUSD = $('global-fee-toggle').checked ? (newShares * targetPrice) * 0.012 : 0;
+      const netProfitUSD = newShares * (targetPrice - newAvg) - feeUSD;
+      const roiPct = newTotalCost > 0 ? (netProfitUSD / newTotalCost) * 100 : 0;
+      const bePct = addPrice < newAvg ? ((newAvg - addPrice) / addPrice) * 100 : 0;
+
+      return { fx, ticker, oldShares, oldCost, addPrice, addUSD, targetPrice, addedShares, newShares, newAvg, netProfitUSD, roiPct, bePct };
+    }
+
+    function updatePlannerAll() {
+      const b = getBuyData();
+      $('buy-budget-converted').textContent = state.buyCurrency === 'THB' ? `≈ ${fmtUSD(b.budgetUSD)} USD` : `≈ ${fmtTHB(b.budgetTHB)}`;
+      $('kpi-avg-cost').textContent = fmtUSD(b.avgCost);
+      $('kpi-total-shares').textContent = `~${b.totalShares.toFixed(4)} หุ้น`;
+      $('kpi-tp2-thb').textContent = fmtSignedTHB(b.tp2ProfitUSD * b.fx);
+      $('kpi-tp1-thb').textContent = `TP1: ${fmtSignedTHB(b.tp1ProfitUSD * b.fx)}`;
+      $('kpi-sl-thb').textContent = fmtSignedTHB(b.slLossUSD * b.fx);
+      $('kpi-sl-usd').textContent = `${fmtSignedUSD(b.slLossUSD)} (${fmtPct(b.slPct)})`;
+      $('kpi-rr').textContent = `1 : ${b.rr.toFixed(2)}`;
+      const rrBadge = $('kpi-rr-badge');
+      rrBadge.textContent = b.rr >= 2 ? 'คุ้มค่า' : b.rr >= 1.3 ? 'ปานกลาง' : 'เสี่ยงสูง';
+      rrBadge.className = b.rr >= 2
+        ? 'inline-block w-fit text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+        : b.rr >= 1.3
+          ? 'inline-block w-fit text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30'
+          : 'inline-block w-fit text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30';
+
+      $('fee-note-badge').classList.toggle('hidden', !$('global-fee-toggle').checked);
+      $('tranches-tbody').innerHTML = b.tranches.map(t => `
+        <tr class="hover:bg-slate-800/30">
+          <td class="py-2 font-semibold text-white">ไม้ที่ ${t.no} <span class="text-[11px] text-cyan-400 font-normal">(${t.pct}%)</span></td>
+          <td class="py-2 font-mono text-cyan-300 font-semibold">${fmtUSD(t.price)}</td>
+          <td class="py-2 text-right">
+            <div class="text-white font-medium">${fmtTHB(t.thb)}</div>
+            <div class="text-[11px] text-slate-400 font-mono">${fmtUSD(t.usd)}</div>
+          </td>
+          <td class="py-2 text-right font-mono text-slate-200">${t.shares.toFixed(4)}</td>
+        </tr>
+      `).join('');
+
+      const s = getSellData();
+      $('sell-res-new-avg').textContent = fmtUSD(s.newAvg);
+      const diff = s.newAvg - s.oldCost;
+      $('sell-res-be-diff').textContent = s.addUSD > 0 ? (diff <= 0 ? `ลดทุนลง ${fmtSignedUSD(diff)}` : `ทุนเพิ่ม ${fmtSignedUSD(diff)}`) : 'ยังไม่ได้ถัวเพิ่ม';
+      $('sell-res-new-shares').textContent = s.newShares.toFixed(4);
+      $('sell-res-added-shares').textContent = `+${s.addedShares.toFixed(4)} หุ้น`;
+      $('sell-res-breakeven').textContent = fmtUSD(s.newAvg);
+      $('sell-res-be-pct').textContent = s.bePct > 0 ? `ต้องบวก +${s.bePct.toFixed(2)}%` : 'ถึงจุดคุ้มทุนแล้ว';
+      $('sell-res-target-lbl').textContent = fmtUSD(s.targetPrice);
+      const isPos = s.netProfitUSD >= 0;
+      $('sell-res-net-thb').className = `text-2xl sm:text-3xl font-extrabold ${isPos ? 'text-emerald-400' : 'text-rose-400'}`;
+      $('sell-res-net-thb').textContent = fmtSignedTHB(s.netProfitUSD * s.fx);
+      $('sell-res-net-usd').textContent = `(${fmtSignedUSD(s.netProfitUSD)})`;
+      $('sell-res-roi-badge').className = `px-3.5 py-1.5 rounded-xl text-sm font-bold border ${isPos ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30'}`;
+      $('sell-res-roi-badge').textContent = fmtPct(s.roiPct);
+
+      drawCandlestickChart();
+    }
+
+    // Deterministic Candles
+    function mulberry32(a) {
+      return function () {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function generateCandles(targetClose, ticker, scenario) {
+      const count = 40;
+      let seed = 1337;
+      const key = (ticker || 'NVDA') + '_' + scenario;
+      for (let i = 0; i < key.length; i++) seed = (seed * 31 + key.charCodeAt(i)) >>> 0;
+      const rand = mulberry32(seed);
+      const raw = [];
+      let cur = 100;
+      for (let i = 0; i < count; i++) {
+        let drift = scenario === 'hammer' ? (i < 34 ? -0.45 : 0.75) : scenario === 'uptrend' ? (i < 30 ? 0.45 : -0.3) : Math.sin(i * 0.45) * 0.55;
+        const open = cur;
+        let close = open + drift + (rand() - 0.48) * 2.1;
+        let high = Math.max(open, close) + rand() * 1.1;
+        let low = Math.min(open, close) - rand() * 1.1;
+        if (scenario === 'hammer' && i === count - 3) {
+          close = open + 0.7;
+          low = open - 2.6;
+          high = close + 0.25;
+        }
+        raw.push({ open, high, low, close, volume: Math.round((15 + rand() * 35) * 100000) });
+        cur = close;
+      }
+      const scale = targetClose / raw[raw.length - 1].close;
+      const today = new Date();
+      return raw.map((c, idx) => {
+        const d = new Date(today);
+        d.setDate(today.getDate() - (count - 1 - idx));
+        return {
+          label: d.toLocaleDateString('th-TH', { day: '2-digit', month: 'short' }),
+          open: c.open * scale, high: c.high * scale, low: c.low * scale, close: c.close * scale, volume: c.volume
+        };
+      });
+    }
+
+    function computeEMA(candles, period) {
+      const k = 2 / (period + 1);
+      const out = [];
+      let prev = candles[0]?.close || 0;
+      candles.forEach((c, i) => {
+        const v = i === 0 ? c.close : c.close * k + prev * (1 - k);
+        out.push(v);
+        prev = v;
+      });
+      return out;
+    }
+
+    function drawCandlestickChart() {
+      const canvas = $('plan-canvas');
+      const wrapper = $('canvas-wrapper');
+      if (!canvas || !wrapper || state.mainTab !== 'planner' || state.chartTab !== 'plan') return;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width, H = rect.height;
+      const padL = 12, padR = 76, padT = 18, padB = 24;
+      const chartW = W - padL - padR, chartH = H - padT - padB;
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, W, H);
+
+      const b = getBuyData(), s = getSellData();
+      const ticker = state.subMode === 'buy' ? b.ticker : s.ticker;
+      const anchor = state.subMode === 'buy' ? b.currentPrice : s.addPrice;
+      $('canvas-ticker-title').textContent = `${ticker} • ${state.subMode === 'buy' ? 'แผนเข้าซื้อ' : 'แผนขาย/ถัว'}`;
+      $('tv-ticker-lbl').textContent = ticker;
+
+      state.candles = generateCandles(anchor, ticker, state.scenario);
+      const candles = state.candles;
+      const ema20 = computeEMA(candles, 20);
+      const ema50 = computeEMA(candles, 50);
+
+      let minP = Infinity, maxP = -Infinity;
+      candles.forEach(c => { if (c.low < minP) minP = c.low; if (c.high > maxP) maxP = c.high; });
+      const levels = state.subMode === 'buy'
+        ? [
+            { label: 'TP2', price: b.tp2, color: '#22c55e', dash: [6, 4] },
+            { label: 'TP1', price: b.tp1, color: '#4ade80', dash: [4, 4] },
+            { label: 'ไม้ 1', price: b.tranches[0].price, color: '#38bdf8', dash: [2, 3] },
+            { label: 'ไม้ 2', price: b.tranches[1].price, color: '#22d3ee', dash: [2, 3] },
+            { label: 'ไม้ 3', price: b.tranches[2].price, color: '#06b6d4', dash: [] },
+            { label: 'SL', price: b.sl, color: '#ef4444', dash: [3, 3] }
+          ]
+        : [
+            { label: 'เป้าขาย', price: s.targetPrice, color: '#22c55e', dash: [6, 4] },
+            { label: 'ทุนเดิม', price: s.oldCost, color: '#f59e0b', dash: [4, 4] },
+            { label: 'ทุนใหม่', price: s.newAvg, color: '#38bdf8', dash: [] }
+          ];
+      levels.forEach(l => { if (l.price < minP) minP = l.price; if (l.price > maxP) maxP = l.price; });
+      const pad = (maxP - minP) * 0.08 || anchor * 0.05;
+      minP -= pad; maxP += pad;
+
+      const p2y = (p) => padT + ((maxP - p) / (maxP - minP)) * chartH;
+      const stepX = chartW / candles.length;
+      const cw = Math.max(3, Math.min(10, stepX * 0.65));
+
+      // Shaded zones
+      if (state.subMode === 'buy') {
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.08)';
+        ctx.fillRect(padL, Math.min(p2y(b.avgCost), p2y(b.tp2)), chartW, Math.abs(p2y(b.avgCost) - p2y(b.tp2)));
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.09)';
+        ctx.fillRect(padL, Math.min(p2y(b.avgCost), p2y(b.sl)), chartW, Math.abs(p2y(b.sl) - p2y(b.avgCost)));
+      }
+
+      // Grid
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'left';
+      for (let i = 0; i <= 5; i++) {
+        const p = minP + ((maxP - minP) / 5) * i;
+        const y = p2y(p);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillText('$' + p.toFixed(p < 10 ? 2 : 0), W - padR + 6, y + 3);
+      }
+
+      // Volume
+      if (state.showVol) {
+        const maxV = Math.max(...candles.map(c => c.volume));
+        candles.forEach((c, i) => {
+          const x = padL + i * stepX + stepX / 2;
+          const vh = (c.volume / maxV) * (chartH * 0.2);
+          ctx.fillStyle = c.close >= c.open ? 'rgba(34,197,94,0.22)' : 'rgba(239,68,68,0.22)';
+          ctx.fillRect(x - cw / 2, padT + chartH - vh, cw, vh);
+        });
+      }
+
+      // Candles
+      candles.forEach((c, i) => {
+        const x = padL + i * stepX + stepX / 2;
+        const col = c.close >= c.open ? '#22c55e' : '#ef4444';
+        ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(x, p2y(c.high)); ctx.lineTo(x, p2y(c.low)); ctx.stroke();
+        ctx.fillStyle = col;
+        const top = Math.min(p2y(c.open), p2y(c.close));
+        ctx.fillRect(x - cw / 2, top, cw, Math.max(1.5, Math.abs(p2y(c.close) - p2y(c.open))));
+      });
+
+      // EMA
+      const drawEma = (arr, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
+        arr.forEach((v, i) => {
+          const x = padL + i * stepX + stepX / 2, y = p2y(v);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+      if (state.showEma20) drawEma(ema20, '#38bdf8');
+      if (state.showEma50) drawEma(ema50, '#f59e0b');
+
+      // Plan Levels
+      levels.forEach(l => {
+        const y = p2y(l.price);
+        ctx.save(); ctx.strokeStyle = l.color; ctx.lineWidth = 1.3; ctx.setLineDash(l.dash);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke(); ctx.restore();
+        const pw = padR - 6, ph = 16;
+        ctx.fillStyle = l.color;
+        ctx.beginPath(); ctx.roundRect(W - padR + 3, y - ph / 2, pw, ph, 4); ctx.fill();
+        ctx.fillStyle = '#0b1120'; ctx.font = 'bold 9.5px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`${l.label} ${l.price.toFixed(l.price < 10 ? 2 : 0)}`, W - padR + 3 + pw / 2, y + 3.2);
+      });
+
+      // Hover Crosshair
+      if (state.hoverIdx >= 0 && state.hoverIdx < candles.length) {
+        const c = candles[state.hoverIdx];
+        const x = padL + state.hoverIdx * stepX + stepX / 2, y = p2y(c.close);
+        ctx.save(); ctx.strokeStyle = 'rgba(148,163,184,0.45)'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + chartH); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke(); ctx.restore();
+        const cls = c.close >= c.open ? 'text-emerald-400' : 'text-rose-400';
+        $('ohlc-readout').innerHTML = `<span class="text-slate-400">${c.label}</span><span>O:<strong class="text-white">${c.open.toFixed(2)}</strong></span><span>H:<strong class="text-emerald-400">${c.high.toFixed(2)}</strong></span><span>L:<strong class="text-rose-400">${c.low.toFixed(2)}</strong></span><span>C:<strong class="${cls}">${c.close.toFixed(2)}</strong></span>`;
+      }
+    }
+
+    function loadTradingViewWidget() {
+      const ticker = (state.subMode === 'buy' ? $('buy-ticker').value : $('sell-ticker').value).trim().toUpperCase() || 'NVDA';
+      $('tv-ticker-lbl').textContent = ticker;
+      const container = $('tv-widget-container');
+      container.innerHTML = '';
+      if (typeof TradingView === 'undefined') {
+        container.innerHTML = '<div class="flex items-center justify-center h-full text-xs text-slate-400">กำลังเชื่อมต่อ TradingView...</div>';
+        return;
+      }
+      const div = document.createElement('div');
+      div.id = 'tv_w_' + Date.now();
+      div.className = 'w-full h-full';
+      container.appendChild(div);
+      new TradingView.widget({
+        autosize: true, symbol: ticker, interval: 'D', timezone: 'Asia/Bangkok',
+        theme: 'dark', style: '1', locale: 'th_TH', toolbar_bg: '#0f172a',
+        enable_publishing: false, allow_symbol_change: true,
+        studies: ['RSI@tv-basicstudies', 'MASimple@tv-basicstudies'], container_id: div.id
+      });
+    }
+
+    // ==================== TAB 2: PORTFOLIO TRACKER ====================
+    const DONUT_COLORS = ['#8b5cf6', '#22c55e', '#38bdf8', '#f59e0b', '#ec4899', '#14b8a6', '#f43f5e'];
+
+    function renderPortfolio() {
+      const fx = getFX();
+      let stockValUSD = 0, stockCostUSD = 0;
+      const items = state.holdings.map(h => {
+        const val = (h.shares || 0) * (h.currentPrice || 0);
+        const cost = (h.shares || 0) * (h.avgCost || 0);
+        const pl = val - cost;
+        const plPct = cost > 0 ? (pl / cost) * 100 : 0;
+        stockValUSD += val;
+        stockCostUSD += cost;
+        return { ...h, val, cost, pl, plPct };
+      }).sort((a, b) => b.val - a.val);
+
+      const totalUSD = stockValUSD + state.cashUSD;
+      const totalPLUSD = stockValUSD - stockCostUSD;
+      const totalPLPct = stockCostUSD > 0 ? (totalPLUSD / stockCostUSD) * 100 : 0;
+      const cashPct = totalUSD > 0 ? (state.cashUSD / totalUSD) * 100 : 0;
+
+      $('port-kpi-total-thb').textContent = fmtTHB(totalUSD * fx);
+      $('port-kpi-total-usd').textContent = `${fmtUSD(totalUSD)} USD`;
+      $('port-kpi-cash-thb').textContent = fmtTHB(state.cashUSD * fx);
+      $('port-kpi-cash-usd').textContent = `${fmtUSD(state.cashUSD)} USD`;
+
+      const plEl = $('port-kpi-pl-thb');
+      plEl.className = `text-xl sm:text-2xl font-extrabold mt-1 ${totalPLUSD >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      plEl.textContent = fmtSignedTHB(totalPLUSD * fx);
+      $('port-kpi-pl-usd').textContent = `${fmtSignedUSD(totalPLUSD)} (${fmtPct(totalPLPct)})`;
+      $('port-kpi-count').textContent = `${items.length} หุ้น + เงินสด`;
+      $('port-kpi-cash-pct').textContent = `สัดส่วนเงินสด ${cashPct.toFixed(1)}%`;
+
+      $('holdings-empty-msg').classList.toggle('hidden', items.length > 0);
+      $('holdings-list').innerHTML = items.map(h => {
+        const weight = totalUSD > 0 ? (h.val / totalUSD) * 100 : 0;
+        const isPos = h.pl >= 0;
+        const tagCls = h.tag === 'DCA' ? 'bg-violet-500/15 text-violet-300' : h.tag === 'Swing' ? 'bg-sky-500/15 text-sky-300' : 'bg-amber-500/15 text-amber-300';
+        return `
+          <div class="bg-navy-950/80 border border-slate-800 hover:border-slate-700 rounded-xl p-3.5 transition">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="text-base font-extrabold text-white">${h.ticker}</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${tagCls}">${h.tag || 'DCA'}</span>
+                <span class="text-[11px] text-slate-400">${weight.toFixed(1)}% ของพอร์ต</span>
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-bold text-white">${fmtTHB(h.val * fx)} <span class="text-xs font-mono text-slate-400 font-normal">(${fmtUSD(h.val)})</span></div>
+                <div class="text-xs font-semibold ${isPos ? 'text-emerald-400' : 'text-rose-400'}">${fmtSignedTHB(h.pl * fx)} (${fmtPct(h.plPct)})</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-slate-800/80 text-[11px] text-slate-400">
+              <div class="flex flex-wrap gap-3 font-mono">
+                <span>จำนวน: <strong class="text-slate-200">${Number(h.shares).toFixed(4)}</strong></span>
+                <span>ทุน: <strong class="text-slate-200">${fmtUSD(h.avgCost)}</strong></span>
+                <span>ล่าสุด: <strong class="text-cyan-300">${fmtUSD(h.currentPrice)}</strong></span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-act="calc" data-id="${h.id}" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-semibold transition">คำนวณถัว/ขาย</button>
+                <button type="button" data-act="alert" data-id="${h.id}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-semibold transition">ตั้งแจ้งเตือน</button>
+                <button type="button" data-act="edit" data-id="${h.id}" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">แก้ไข</button>
+                <button type="button" data-act="del" data-id="${h.id}" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-400 hover:text-white transition">ลบ</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      drawDonutChart(items, totalUSD);
+    }
+
+    function drawDonutChart(items, totalUSD) {
+      const canvas = $('donut-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const size = Math.min(rect.width, 200);
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+      canvas.style.width = size + 'px';
+      canvas.style.height = size + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, size, size);
+
+      const slices = items.map((h, i) => ({ label: h.ticker, value: h.val, color: DONUT_COLORS[i % DONUT_COLORS.length] }));
+      if (state.cashUSD > 0) slices.push({ label: 'Dime! USD', value: state.cashUSD, color: '#64748b' });
+
+      const cx = size / 2, cy = size / 2, r = size * 0.42, thick = size * 0.14;
+      if (totalUSD <= 0) {
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = thick;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        $('donut-legend').innerHTML = '';
+        $('port-insight-box').classList.add('hidden');
+        return;
+      }
+
+      let start = -Math.PI / 2;
+      slices.forEach(s => {
+        const angle = (s.value / totalUSD) * Math.PI * 2;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = thick;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, start, start + angle);
+        ctx.stroke();
+        start += angle;
+      });
+
+      // Center text
+      ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 13px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(fmtUSD(totalUSD), cx, cy + 2);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '10px "Noto Sans Thai", sans-serif';
+      ctx.fillText('มูลค่ารวม', cx, cy + 16);
+
+      $('donut-legend').innerHTML = slices.map(s => `
+        <div class="flex items-center justify-between">
+          <span class="flex items-center gap-2 text-slate-300"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.color}"></span>${s.label}</span>
+          <span class="font-mono font-semibold text-white">${((s.value / totalUSD) * 100).toFixed(1)}%</span>
+        </div>
+      `).join('');
+
+      // Smart Concentration Insight
+      const chipWeight = items.filter(h => ['NVDA', 'SMH', 'TSM', 'AVGO', 'MU', 'AMD'].includes(h.ticker))
+        .reduce((acc, h) => acc + (h.val / totalUSD) * 100, 0);
+      const insightEl = $('port-insight-box');
+      if (chipWeight >= 35) {
+        insightEl.classList.remove('hidden');
+        insightEl.innerHTML = `💡 <strong>ข้อสังเกตพอร์ต:</strong> หุ้นกลุ่มชิป/AI มีสัดส่วนรวม <strong>${chipWeight.toFixed(1)}%</strong> ของพอร์ต หากจะซื้อเพิ่มแนะนำกระจายไปกลุ่มอื่น (เช่น การเงิน หรือ Healthcare) เพื่อลดความผันผวนครับ`;
+      } else {
+        insightEl.classList.add('hidden');
+      }
+    }
+
+    // ==================== TAB 3: PRICE ALERTS SYSTEM ====================
+    function renderAlerts() {
+      const active = state.alerts.filter(a => !a.triggered);
+      const triggered = state.alerts.filter(a => a.triggered);
+      const unreadCount = triggered.filter(a => !a.read).length;
+
+      // Update Bell & Tab Badges
+      const bellBadge = $('bell-badge');
+      const tabBadge = $('tab-alert-count');
+      bellBadge.textContent = unreadCount;
+      tabBadge.textContent = unreadCount;
+      bellBadge.classList.toggle('hidden', unreadCount === 0);
+      tabBadge.classList.toggle('hidden', unreadCount === 0);
+
+      $('active-alerts-count').textContent = active.length;
+      $('active-alerts-empty').classList.toggle('hidden', active.length > 0);
+      $('triggered-alerts-empty').classList.toggle('hidden', triggered.length > 0);
+      $('mark-all-read-btn').classList.toggle('hidden', unreadCount === 0);
+
+      const typeBadge = (t) => {
+        if (t === 'buy') return '<span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-semibold">Buy Zone</span>';
+        if (t === 'tp') return '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold">Take Profit</span>';
+        if (t === 'sl') return '<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-semibold">Stop Loss</span>';
+        return '<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 font-semibold">ทั่วไป</span>';
+      };
+
+      $('active-alerts-list').innerHTML = active.map(a => `
+        <div class="bg-navy-950/80 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white text-sm">${a.ticker}</span>
+              ${typeBadge(a.type)}
+              <span class="text-xs font-mono text-amber-300">${a.condition === '>=' ? 'ขึ้นถึง ≥' : 'ลงถึง ≤'} ${fmtUSD(a.targetPrice)}</span>
+            </div>
+            ${a.note ? `<p class="text-[11px] text-slate-400 mt-1">${a.note}</p>` : ''}
+          </div>
+          <button type="button" data-del-alert="${a.id}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs text-slate-300 hover:text-white transition">ลบ</button>
+        </div>
+      `).join('');
+
+      $('triggered-alerts-list').innerHTML = triggered.map(a => `
+        <div class="bg-navy-950/80 border ${a.read ? 'border-slate-800' : 'border-amber-500/60'} rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              ${!a.read ? '<span class="w-2 h-2 rounded-full bg-rose-500"></span>' : ''}
+              <span class="font-bold text-white text-sm">${a.ticker}</span>
+              ${typeBadge(a.type)}
+              <span class="text-xs font-mono text-emerald-400">แตะเป้า ${fmtUSD(a.targetPrice)}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">${a.note || 'ถึงราคาเป้าหมายที่ตั้งไว้'} • ${a.triggeredAt || ''}</p>
+          </div>
+          <div class="flex gap-1.5">
+            ${!a.read ? `<button type="button" data-read-alert="${a.id}" class="px-2.5 py-1 rounded-lg bg-violet-600/20 hover:bg-violet-600/40 text-violet-300 text-xs transition">อ่านแล้ว</button>` : ''}
+            <button type="button" data-del-alert="${a.id}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs text-slate-300 hover:text-white transition">ลบ</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderWatchedPrices() {
+      const tickers = new Set();
+      state.alerts.filter(a => !a.triggered).forEach(a => tickers.add(a.ticker));
+      state.holdings.forEach(h => tickers.add(h.ticker));
+      const list = Array.from(tickers);
+
+      if (list.length === 0) {
+        $('watched-prices-list').innerHTML = '<p class="text-[11px] text-slate-500">ยังไม่มีหุ้นที่ติดตาม</p>';
+        return;
+      }
+
+      $('watched-prices-list').innerHTML = list.map(t => {
+        const h = state.holdings.find(x => x.ticker === t);
+        const defP = h ? h.currentPrice : (SAMPLES[t]?.price || 100);
+        return `
+          <div class="flex items-center justify-between gap-2 bg-navy-950 border border-slate-800 rounded-xl px-3 py-1.5">
+            <span class="text-xs font-bold text-white">${t}</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-slate-500">$</span>
+              <input type="number" step="0.01" data-watch-ticker="${t}" value="${Number(defP).toFixed(2)}"
+                class="w-24 bg-navy-900 border border-slate-700 rounded-lg px-2 py-1 text-right text-xs font-mono text-cyan-300 focus:outline-none focus:border-violet-500" />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function checkAlertsAgainstPrices(isTest = false) {
+      const priceMap = {};
+      document.querySelectorAll('[data-watch-ticker]').forEach(inp => {
+        priceMap[inp.dataset.watchTicker] = parseFloat(inp.value) || 0;
+      });
+
+      let triggeredCount = 0;
+      const nowStr = new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+
+      for (const a of state.alerts) {
+        if (a.triggered) continue;
+        const curP = priceMap[a.ticker];
+        const hit = isTest ? true : (curP > 0 && ((a.condition === '>=' && curP >= a.targetPrice) || (a.condition === '<=' && curP <= a.targetPrice)));
+        if (hit) {
+          a.triggered = true;
+          a.read = false;
+          a.triggeredAt = nowStr;
+          triggeredCount++;
+          await cloudSet('alerts', a.id, a);
+          const msg = `🚨 ${a.ticker} ถึงเป้าหมาย ${fmtUSD(a.targetPrice)} (${a.note || a.type})`;
+          showToast(msg, 'alert');
+          sendBrowserNotif(`Stock Alert: ${a.ticker}`, msg);
+          if (isTest) break; // Trigger 1 alert on test if available
+        }
+      }
+
+      // Sync updated prices back to holdings too
+      if (!isTest) {
+        for (const h of state.holdings) {
+          if (priceMap[h.ticker] && priceMap[h.ticker] !== h.currentPrice) {
+            h.currentPrice = priceMap[h.ticker];
+            await cloudSet('holdings', h.id, h);
+          }
+        }
+        renderPortfolio();
+      }
+
+      if (triggeredCount > 0) {
+        playAlertChime();
+        renderAlerts();
+      } else if (isTest) {
+        playAlertChime();
+        showToast('🔔 ทดสอบแจ้งเตือนสำเร็จ! (ยังไม่มี Alert ที่เปิดอยู่ ลองสร้างใหม่ได้เลย)', 'alert');
+        sendBrowserNotif('Stock Trade Planner Pro', 'ทดสอบระบบแจ้งเตือนสำเร็จ!');
+      } else {
+        showToast('ตรวจสอบแล้ว ยังไม่มีราคาที่ถึงเป้าหมายครับ');
+      }
+    }
+
+    // ==================== TAB 4: JOURNAL & SAVED PLANS ====================
+    function renderSavedPlans() {
+      $('saved-count').textContent = state.plans.length;
+      $('j-kpi-plans').textContent = `แผนที่บันทึกไว้: ${state.plans.length} แผน`;
+      $('saved-empty-msg').classList.toggle('hidden', state.plans.length > 0);
+      $('saved-plans-list').innerHTML = state.plans.map(p => `
+        <div class="bg-navy-950/80 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-white text-sm">${p.ticker}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${p.mode === 'buy' ? 'bg-violet-500/15 text-violet-300' : 'bg-emerald-500/15 text-emerald-300'}">${p.mode === 'buy' ? 'แผนซื้อ' : 'แผนขาย/ถัว'}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">${p.summary}</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">${p.date}</p>
+          </div>
+          <div class="flex gap-2 pt-2 border-t border-slate-800">
+            <button type="button" data-load-plan="${p.id}" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-violet-600 text-xs text-white font-medium transition">โหลดแผน</button>
+            <button type="button" data-del-plan="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs text-slate-300 hover:text-white transition">ลบ</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderJournal() {
+      const fx = getFX();
+      let totalPL = 0, wins = 0, losses = 0;
+      state.journal.forEach(j => {
+        const pl = parseFloat(j.realizedPL) || 0;
+        totalPL += pl;
+        if (pl > 0) wins++;
+        else if (pl < 0) losses++;
+      });
+      const closed = wins + losses;
+      const winRate = closed > 0 ? (wins / closed) * 100 : 0;
+
+      const plEl = $('j-kpi-pl-thb');
+      plEl.className = `text-2xl font-extrabold mt-1 ${totalPL >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      plEl.textContent = fmtSignedTHB(totalPL * fx);
+      $('j-kpi-pl-usd').textContent = `${fmtSignedUSD(totalPL)} USD`;
+      $('j-kpi-winrate').textContent = `${winRate.toFixed(1)}%`;
+      $('j-kpi-wl-ratio').textContent = `ชนะ ${wins} / แพ้ ${losses} ไม้`;
+      $('j-kpi-total').textContent = `${state.journal.length} รายการ`;
+
+      $('journal-empty').classList.toggle('hidden', state.journal.length > 0);
+      $('journal-list').innerHTML = state.journal.map(j => {
+        const pl = parseFloat(j.realizedPL) || 0;
+        return `
+          <div class="bg-navy-950/80 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-500 font-mono">${j.date}</span>
+                <span class="font-bold text-white text-sm">${j.ticker}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${j.action === 'BUY' ? 'bg-cyan-500/15 text-cyan-300' : 'bg-amber-500/15 text-amber-300'}">${j.action}</span>
+                <span class="text-xs font-mono text-slate-300">${j.shares} หุ้น @ ${fmtUSD(j.price)}</span>
+              </div>
+              ${j.reason ? `<p class="text-[11px] text-slate-400 mt-1">📝 ${j.reason}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-3">
+              ${pl !== 0 ? `<span class="text-xs font-mono font-bold ${pl > 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtSignedUSD(pl)}</span>` : ''}
+              <button type="button" data-del-journal="${j.id}" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs text-slate-400 hover:text-white transition">ลบ</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== NAVIGATION & EVENTS ====================
+    function switchMainTab(tab) {
+      state.mainTab = tab;
+      ['planner', 'portfolio', 'alerts', 'journal'].forEach(t => {
+        $(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.main-tab-btn').forEach(btn => {
+        const active = btn.dataset.mainTab === tab;
+        btn.className = active
+          ? 'main-tab-btn py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-violet-600 text-white shadow-md shadow-violet-600/20 flex items-center justify-center gap-1.5'
+          : 'main-tab-btn py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800/60 flex items-center justify-center gap-1.5';
+      });
+      if (tab === 'planner') drawCandlestickChart();
+      if (tab === 'portfolio') renderPortfolio();
+      if (tab === 'alerts') { renderAlerts(); renderWatchedPrices(); }
+      if (tab === 'journal') { renderSavedPlans(); renderJournal(); }
+    }
+
+    document.querySelectorAll('.main-tab-btn').forEach(btn => btn.addEventListener('click', () => switchMainTab(btn.dataset.mainTab)));
+    $('header-bell-btn').addEventListener('click', () => switchMainTab('alerts'));
+
+    // Tab 1 Events
+    $('toggle-paste-btn').addEventListener('click', () => {
+      $('paste-body').classList.toggle('hidden');
+      $('paste-chevron').classList.toggle('rotate-180');
+    });
+
+    document.querySelectorAll('.sample-btn').forEach(btn => btn.addEventListener('click', () => {
+      const s = SAMPLES[btn.dataset.sample];
+      if (!s) return;
+      $('smart-paste-input').value = s.text;
+      $('buy-ticker').value = btn.dataset.sample;
+      $('sell-ticker').value = btn.dataset.sample;
+      $('buy-price').value = s.price.toFixed(2);
+      $('sell-add-price').value = s.price.toFixed(2);
+      $('buy-t1').value = s.t1.toFixed(2);
+      $('buy-t2').value = s.t2.toFixed(2);
+      $('buy-t3').value = s.t3.toFixed(2);
+      $('buy-tp1').value = s.tp1.toFixed(2);
+      $('buy-tp2').value = s.tp2.toFixed(2);
+      $('buy-sl').value = s.sl.toFixed(2);
+      updatePlannerAll();
+      if (state.chartTab === 'tv') loadTradingViewWidget();
+      showToast(`โหลดตัวอย่าง ${btn.dataset.sample} แล้ว`);
+    }));
+
+    $('parse-btn').addEventListener('click', () => {
+      const raw = ($('smart-paste-input').value || '').trim();
+      if (!raw) return showToast('กรุณาวางข้อความหุ้นก่อนครับ', 'error');
+      const ignore = new Set(['USD', 'THB', 'HIGH', 'LOW', 'RANGE', 'WEEK', 'SUPPORT', 'RESISTANCE']);
+      const ticker = (raw.match(/\b[A-Z]{1,5}\b/g) || []).find(w => !ignore.has(w)) || '';
+      const dollarM = raw.match(/\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)/) || raw.match(/\b(\d+(?:,\d{3})*\.\d{1,4})\b/);
+      const price = dollarM ? parseFloat(dollarM[1].replace(/,/g, '')) : null;
+      if (ticker) { $('buy-ticker').value = ticker; $('sell-ticker').value = ticker; }
+      if (price) {
+        $('buy-price').value = price.toFixed(2);
+        $('sell-add-price').value = price.toFixed(2);
+        $('buy-t1').value = (price * 0.985).toFixed(2);
+        $('buy-t2').value = (price * 0.95).toFixed(2);
+        $('buy-t3').value = (price * 0.91).toFixed(2);
+        $('buy-tp1').value = (price * 1.15).toFixed(2);
+        $('buy-tp2').value = (price * 1.22).toFixed(2);
+        $('buy-sl').value = (price * 0.87).toFixed(2);
+      }
+      updatePlannerAll();
+      if (state.chartTab === 'tv') loadTradingViewWidget();
+      showToast(`ดึงข้อมูลสำเร็จ! ${ticker} ${price ? fmtUSD(price) : ''}`);
+    });
+
+    $('chart-tab-plan').addEventListener('click', () => {
+      state.chartTab = 'plan';
+      $('panel-chart-plan').classList.remove('hidden'); $('panel-chart-tv').classList.add('hidden');
+      $('plan-chart-toolbar').classList.remove('hidden'); $('tv-chart-toolbar').classList.add('hidden');
+      $('chart-tab-plan').className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-violet-600 text-white shadow transition';
+      $('chart-tab-tv').className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition';
+      drawCandlestickChart();
+    });
+    $('chart-tab-tv').addEventListener('click', () => {
+      state.chartTab = 'tv';
+      $('panel-chart-tv').classList.remove('hidden'); $('panel-chart-plan').classList.add('hidden');
+      $('tv-chart-toolbar').classList.remove('hidden'); $('plan-chart-toolbar').classList.add('hidden');
+      $('chart-tab-tv').className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-violet-600 text-white shadow transition';
+      $('chart-tab-plan').className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition';
+      loadTradingViewWidget();
+    });
+    $('reload-tv-btn').addEventListener('click', loadTradingViewWidget);
+
+    $('toggle-ema20').addEventListener('click', () => { state.showEma20 = !state.showEma20; drawCandlestickChart(); });
+    $('toggle-ema50').addEventListener('click', () => { state.showEma50 = !state.showEma50; drawCandlestickChart(); });
+    $('toggle-vol').addEventListener('click', () => { state.showVol = !state.showVol; drawCandlestickChart(); });
+    $('chart-scenario').addEventListener('change', (e) => { state.scenario = e.target.value; drawCandlestickChart(); });
+
+    function handlePointer(clientX) {
+      const rect = $('plan-canvas').getBoundingClientRect();
+      const x = clientX - rect.left - 12, chartW = rect.width - 12 - 76;
+      state.hoverIdx = (x < 0 || x > chartW || !state.candles.length) ? -1 : Math.min(state.candles.length - 1, Math.max(0, Math.floor((x / chartW) * state.candles.length)));
+      drawCandlestickChart();
+    }
+    $('plan-canvas').addEventListener('mousemove', (e) => handlePointer(e.clientX));
+    $('plan-canvas').addEventListener('mouseleave', () => { state.hoverIdx = -1; drawCandlestickChart(); });
+    $('plan-canvas').addEventListener('touchmove', (e) => { if (e.touches[0]) handlePointer(e.touches[0].clientX); }, { passive: true });
+
+    $('subtab-buy-btn').addEventListener('click', () => {
+      state.subMode = 'buy';
+      $('subpanel-buy').classList.remove('hidden'); $('subpanel-sell').classList.add('hidden');
+      $('subtab-buy-btn').className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-emerald-600/90 text-white shadow';
+      $('subtab-sell-btn').className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800/60';
+      drawCandlestickChart();
+    });
+    $('subtab-sell-btn').addEventListener('click', () => {
+      state.subMode = 'sell';
+      $('subpanel-sell').classList.remove('hidden'); $('subpanel-buy').classList.add('hidden');
+      $('subtab-sell-btn').className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-emerald-600/90 text-white shadow';
+      $('subtab-buy-btn').className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800/60';
+      drawCandlestickChart();
+    });
+
+    function autoCalcLevels() {
+      const p = Math.max(0.01, parseFloat($('buy-price').value) || 100);
+      if (state.buyStyle === 'swing') {
+        $('buy-t1').value = (p * 0.995).toFixed(2); $('buy-t2').value = (p * 0.98).toFixed(2); $('buy-t3').value = (p * 0.965).toFixed(2);
+        $('buy-tp1').value = (p * 1.06).toFixed(2); $('buy-tp2').value = (p * 1.10).toFixed(2); $('buy-sl').value = (p * 0.95).toFixed(2);
+      } else {
+        $('buy-t1').value = (p * 0.985).toFixed(2); $('buy-t2').value = (p * 0.95).toFixed(2); $('buy-t3').value = (p * 0.91).toFixed(2);
+        $('buy-tp1').value = (p * 1.15).toFixed(2); $('buy-tp2').value = (p * 1.22).toFixed(2); $('buy-sl').value = (p * 0.87).toFixed(2);
+      }
+      updatePlannerAll();
+    }
+    document.querySelectorAll('.style-btn').forEach(btn => btn.addEventListener('click', () => {
+      state.buyStyle = btn.dataset.style;
+      document.querySelectorAll('.style-btn').forEach(b => b.className = 'style-btn px-2 py-2 rounded-xl text-xs font-semibold border transition text-center bg-slate-800/70 border-slate-700 text-slate-300');
+      btn.className = 'style-btn px-2 py-2 rounded-xl text-xs font-semibold border transition text-center bg-violet-600/20 border-violet-500 text-violet-200';
+      if (state.buyStyle !== 'custom') autoCalcLevels();
+    }));
+    $('auto-calc-levels-btn').addEventListener('click', autoCalcLevels);
+
+    $('buy-curr-thb').addEventListener('click', () => { state.buyCurrency = 'THB'; $('buy-curr-thb').className = 'px-2 py-0.5 rounded-md bg-violet-600 text-white font-semibold'; $('buy-curr-usd').className = 'px-2 py-0.5 rounded-md text-slate-400'; updatePlannerAll(); });
+    $('buy-curr-usd').addEventListener('click', () => { state.buyCurrency = 'USD'; $('buy-curr-usd').className = 'px-2 py-0.5 rounded-md bg-violet-600 text-white font-semibold'; $('buy-curr-thb').className = 'px-2 py-0.5 rounded-md text-slate-400'; updatePlannerAll(); });
+    $('sell-curr-thb').addEventListener('click', () => { state.sellCurrency = 'THB'; $('sell-curr-thb').className = 'px-2 py-0.5 rounded-md bg-violet-600 text-white font-semibold'; $('sell-curr-usd').className = 'px-2 py-0.5 rounded-md text-slate-400'; updatePlannerAll(); });
+    $('sell-curr-usd').addEventListener('click', () => { state.sellCurrency = 'USD'; $('sell-curr-usd').className = 'px-2 py-0.5 rounded-md bg-violet-600 text-white font-semibold'; $('sell-curr-thb').className = 'px-2 py-0.5 rounded-md text-slate-400'; updatePlannerAll(); });
+
+    ['global-fx', 'global-fee-toggle', 'buy-ticker', 'buy-price', 'buy-budget', 'buy-split', 'buy-t1', 'buy-t2', 'buy-t3', 'buy-tp1', 'buy-tp2', 'buy-sl', 'sell-ticker', 'sell-shares', 'sell-old-cost', 'sell-add-price', 'sell-add-budget', 'sell-target-price']
+      .forEach(id => $(id).addEventListener('input', () => {
+        updatePlannerAll();
+        if (id === 'global-fx') {
+          renderPortfolio();
+          renderJournal();
+          cloudSet('settings', 'main', { cashUSD: state.cashUSD, fx: getFX() });
+        }
+      }));
+
+    $('copy-buy-btn').addEventListener('click', () => {
+      const b = getBuyData();
+      copyText(`📈 แผนซื้อ ${b.ticker}\nต้นทุนเฉลี่ย: ${fmtUSD(b.avgCost)}\nTP1: ${fmtUSD(b.tp1)} | TP2: ${fmtUSD(b.tp2)} (${fmtSignedTHB(b.tp2ProfitUSD * b.fx)})\nSL: ${fmtUSD(b.sl)} (${fmtSignedTHB(b.slLossUSD * b.fx)})\nR:R = 1:${b.rr.toFixed(2)}`);
+    });
+    $('copy-sell-btn').addEventListener('click', () => {
+      const s = getSellData();
+      copyText(`🔄 แผนขาย/ถัว ${s.ticker}\nทุนใหม่: ${fmtUSD(s.newAvg)} (${s.newShares.toFixed(4)} หุ้น)\nเป้าขาย: ${fmtUSD(s.targetPrice)} | สุทธิ: ${fmtSignedTHB(s.netProfitUSD * s.fx)} (${fmtPct(s.roiPct)})`);
+    });
+
+    $('save-buy-btn').addEventListener('click', async () => {
+      const b = getBuyData();
+      const plan = {
+        id: 'plan_' + Date.now(), mode: 'buy', ticker: b.ticker, createdAt: Date.now(),
+        date: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }),
+        summary: `ทุนเฉลี่ย ${fmtUSD(b.avgCost)} • TP2 ${fmtUSD(b.tp2)} • SL ${fmtUSD(b.sl)}`,
+        payload: { ticker: $('buy-ticker').value, price: $('buy-price').value, budget: $('buy-budget').value, split: $('buy-split').value, t1: $('buy-t1').value, t2: $('buy-t2').value, t3: $('buy-t3').value, tp1: $('buy-tp1').value, tp2: $('buy-tp2').value, sl: $('buy-sl').value }
+      };
+      state.plans.unshift(plan);
+      await cloudSet('plans', plan.id, plan);
+      renderSavedPlans();
+      showToast(`บันทึกแผนซื้อ ${b.ticker} ลงในแท็บบันทึกการเทรดแล้ว!`);
+    });
+
+    $('save-sell-btn').addEventListener('click', async () => {
+      const s = getSellData();
+      const plan = {
+        id: 'plan_' + Date.now(), mode: 'sell', ticker: s.ticker, createdAt: Date.now(),
+        date: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }),
+        summary: `ทุนใหม่ ${fmtUSD(s.newAvg)} • เป้าขาย ${fmtUSD(s.targetPrice)} (${fmtPct(s.roiPct)})`,
+        payload: { ticker: $('sell-ticker').value, shares: $('sell-shares').value, oldCost: $('sell-old-cost').value, addPrice: $('sell-add-price').value, addBudget: $('sell-add-budget').value, targetPrice: $('sell-target-price').value }
+      };
+      state.plans.unshift(plan);
+      await cloudSet('plans', plan.id, plan);
+      renderSavedPlans();
+      showToast(`บันทึกแผนขาย/ถัว ${s.ticker} เรียบร้อยแล้ว!`);
+    });
+
+    // Auto-create 3 alerts (Entry, TP2, SL) from Buy Plan
+    $('create-alerts-from-plan-btn').addEventListener('click', async () => {
+      const b = getBuyData();
+      const now = Date.now();
+      const newAlerts = [
+        { id: 'al_' + (now + 1), ticker: b.ticker, condition: '<=', targetPrice: b.tranches[2].price, type: 'buy', note: 'ไม้ 3 แนวรับจากแผนเทรด', triggered: false, read: false, createdAt: now + 1 },
+        { id: 'al_' + (now + 2), ticker: b.ticker, condition: '>=', targetPrice: b.tp2, type: 'tp', note: 'เป้าทำกำไรหลัก (TP2)', triggered: false, read: false, createdAt: now + 2 },
+        { id: 'al_' + (now + 3), ticker: b.ticker, condition: '<=', targetPrice: b.sl, type: 'sl', note: 'จุดตัดขาดทุน (Stop Loss)', triggered: false, read: false, createdAt: now + 3 }
+      ];
+      for (const a of newAlerts) {
+        state.alerts.unshift(a);
+        await cloudSet('alerts', a.id, a);
+      }
+      renderAlerts();
+      renderWatchedPrices();
+      showToast(`สร้าง 3 แจ้งเตือน (ซื้อ / TP2 / SL) สำหรับ ${b.ticker} แล้ว!`);
+    });
+
+    // Tab 2 Portfolio Events
+    $('load-default-port-btn').addEventListener('click', async () => {
+      const defaults = [
+        { id: 'h_voo', ticker: 'VOO', shares: 4.9505534, avgCost: 664.9984, currentPrice: 660.95, tag: 'DCA', note: 'S&P 500 แกนหลักพอร์ต' },
+        { id: 'h_nvda', ticker: 'NVDA', shares: 15.5742, avgCost: 153.95, currentPrice: 137.77, tag: 'DCA', note: 'ชิป AI' },
+        { id: 'h_smh', ticker: 'SMH', shares: 3.8175, avgCost: 276.68, currentPrice: 230.00, tag: 'DCA', note: 'ETF กลุ่มเซมิคอนดักเตอร์' },
+        { id: 'h_rklb', ticker: 'RKLB', shares: 12.3853, avgCost: 33.83, currentPrice: 28.50, tag: 'Speculative', note: 'หุ้นอวกาศสายซิ่ง' }
+      ];
+      state.cashUSD = 1434.14;
+      state.holdings = defaults;
+      await cloudSet('settings', 'main', { cashUSD: state.cashUSD, fx: getFX() });
+      for (const h of defaults) await cloudSet('holdings', h.id, h);
+      renderPortfolio();
+      renderWatchedPrices();
+      showToast('โหลดข้อมูลพอร์ตเริ่มต้นเรียบร้อยแล้ว!');
+    });
+
+    $('edit-cash-btn').addEventListener('click', () => {
+      $('port-cash-input').value = state.cashUSD.toFixed(2);
+      $('cash-editor-box').classList.remove('hidden');
+    });
+    $('cancel-cash-btn').addEventListener('click', () => $('cash-editor-box').classList.add('hidden'));
+    $('save-cash-btn').addEventListener('click', async () => {
+      state.cashUSD = Math.max(0, parseFloat($('port-cash-input').value) || 0);
+      await cloudSet('settings', 'main', { cashUSD: state.cashUSD, fx: getFX() });
+      $('cash-editor-box').classList.add('hidden');
+      renderPortfolio();
+      showToast('อัปเดตเงินสด USD เรียบร้อยแล้ว');
+    });
+
+    $('open-add-holding-btn').addEventListener('click', () => {
+      $('hf-id').value = ''; $('hf-ticker').value = ''; $('hf-shares').value = ''; $('hf-avg').value = ''; $('hf-price').value = ''; $('hf-note').value = '';
+      $('holding-form-title').textContent = '➕ เพิ่มหุ้นในพอร์ต';
+      $('holding-form-box').classList.remove('hidden');
+    });
+    $('close-holding-form').addEventListener('click', () => $('holding-form-box').classList.add('hidden'));
+    $('cancel-holding-btn').addEventListener('click', () => $('holding-form-box').classList.add('hidden'));
+
+    $('save-holding-btn').addEventListener('click', async () => {
+      const ticker = ($('hf-ticker').value || '').trim().toUpperCase();
+      const shares = parseFloat($('hf-shares').value) || 0;
+      const avgCost = parseFloat($('hf-avg').value) || 0;
+      const currentPrice = parseFloat($('hf-price').value) || avgCost;
+      if (!ticker || shares <= 0 || avgCost <= 0) return showToast('กรุณากรอกชื่อหุ้น จำนวนหุ้น และต้นทุนให้ครบครับ', 'error');
+
+      const id = $('hf-id').value || ('h_' + Date.now());
+      const item = { id, ticker, shares, avgCost, currentPrice, tag: $('hf-tag').value, note: $('hf-note').value.trim() };
+      const idx = state.holdings.findIndex(x => x.id === id);
+      if (idx >= 0) state.holdings[idx] = item; else state.holdings.push(item);
+      await cloudSet('holdings', id, item);
+      $('holding-form-box').classList.add('hidden');
+      renderPortfolio();
+      renderWatchedPrices();
+      showToast(`บันทึกหุ้น ${ticker} เรียบร้อยแล้ว`);
+    });
+
+    $('holdings-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const h = state.holdings.find(x => x.id === btn.dataset.id);
+      if (!h) return;
+      if (btn.dataset.act === 'calc') {
+        $('sell-ticker').value = h.ticker;
+        $('sell-shares').value = h.shares;
+        $('sell-old-cost').value = h.avgCost;
+        $('sell-add-price').value = h.currentPrice;
+        $('sell-target-price').value = (h.avgCost * 1.15).toFixed(2);
+        switchMainTab('planner');
+        $('subtab-sell-btn').click();
+        updatePlannerAll();
+        showToast(`ส่งข้อมูล ${h.ticker} ไปหน้าคำนวณถัว/ขายแล้ว`);
+      } else if (btn.dataset.act === 'alert') {
+        $('af-ticker').value = h.ticker;
+        $('af-price').value = (h.currentPrice * 0.95).toFixed(2);
+        switchMainTab('alerts');
+      } else if (btn.dataset.act === 'edit') {
+        $('hf-id').value = h.id; $('hf-ticker').value = h.ticker; $('hf-shares').value = h.shares;
+        $('hf-avg').value = h.avgCost; $('hf-price').value = h.currentPrice; $('hf-tag').value = h.tag || 'DCA'; $('hf-note').value = h.note || '';
+        $('holding-form-title').textContent = `✏️ แก้ไขหุ้น ${h.ticker}`;
+        $('holding-form-box').classList.remove('hidden');
+      } else if (btn.dataset.act === 'del') {
+        state.holdings = state.holdings.filter(x => x.id !== h.id);
+        await cloudDel('holdings', h.id);
+        renderPortfolio();
+        showToast(`ลบ ${h.ticker} ออกจากพอร์ตแล้ว`);
+      }
+    });
+
+    // Tab 3 Alerts Events
+    $('enable-browser-notif-btn').addEventListener('click', async () => {
+      if (!('Notification' in window)) return showToast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนบนอุปกรณ์', 'error');
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        showToast('เปิดการแจ้งเตือนบนอุปกรณ์สำเร็จ!');
+        $('enable-browser-notif-btn').textContent = '✅ เปิดแจ้งเตือนแล้ว';
+      } else {
+        showToast('ไม่ได้รับอนุญาตให้ส่งแจ้งเตือน', 'error');
+      }
+    });
+
+    $('add-alert-btn').addEventListener('click', async () => {
+      const ticker = ($('af-ticker').value || '').trim().toUpperCase();
+      const targetPrice = parseFloat($('af-price').value) || 0;
+      if (!ticker || targetPrice <= 0) return showToast('กรุณากรอกชื่อหุ้นและราคาเป้าหมาย', 'error');
+      const a = {
+        id: 'al_' + Date.now(), ticker, condition: $('af-cond').value, targetPrice,
+        type: $('af-type').value, note: $('af-note').value.trim(),
+        triggered: false, read: false, createdAt: Date.now()
+      };
+      state.alerts.unshift(a);
+      await cloudSet('alerts', a.id, a);
+      $('af-note').value = '';
+      renderAlerts();
+      renderWatchedPrices();
+      showToast(`ตั้งแจ้งเตือน ${ticker} ที่ ${fmtUSD(targetPrice)} เรียบร้อย!`);
+    });
+
+    $('check-alerts-now-btn').addEventListener('click', () => checkAlertsAgainstPrices(false));
+    $('test-alert-btn').addEventListener('click', () => checkAlertsAgainstPrices(true));
+
+    $('mark-all-read-btn').addEventListener('click', async () => {
+      for (const a of state.alerts) {
+        if (a.triggered && !a.read) { a.read = true; await cloudSet('alerts', a.id, a); }
+      }
+      renderAlerts();
+    });
+
+    document.addEventListener('click', async (e) => {
+      const delAl = e.target.closest('[data-del-alert]');
+      if (delAl) {
+        state.alerts = state.alerts.filter(x => x.id !== delAl.dataset.delAlert);
+        await cloudDel('alerts', delAl.dataset.delAlert);
+        renderAlerts();
+        renderWatchedPrices();
+      }
+      const readAl = e.target.closest('[data-read-alert]');
+      if (readAl) {
+        const a = state.alerts.find(x => x.id === readAl.dataset.readAlert);
+        if (a) { a.read = true; await cloudSet('alerts', a.id, a); renderAlerts(); }
+      }
+    });
+
+    // Tab 4 Journal & Plans Events
+    $('saved-plans-list').addEventListener('click', async (e) => {
+      const loadBtn = e.target.closest('[data-load-plan]');
+      const delBtn = e.target.closest('[data-del-plan]');
+      if (loadBtn) {
+        const p = state.plans.find(x => x.id === loadBtn.dataset.loadPlan);
+        if (!p) return;
+        switchMainTab('planner');
+        if (p.mode === 'buy') {
+          $('subtab-buy-btn').click();
+          Object.entries({ 'buy-ticker': 'ticker', 'buy-price': 'price', 'buy-budget': 'budget', 'buy-split': 'split', 'buy-t1': 't1', 'buy-t2': 't2', 'buy-t3': 't3', 'buy-tp1': 'tp1', 'buy-tp2': 'tp2', 'buy-sl': 'sl' })
+            .forEach(([elId, key]) => { if (p.payload[key] !== undefined) $(elId).value = p.payload[key]; });
+        } else {
+          $('subtab-sell-btn').click();
+          Object.entries({ 'sell-ticker': 'ticker', 'sell-shares': 'shares', 'sell-old-cost': 'oldCost', 'sell-add-price': 'addPrice', 'sell-add-budget': 'addBudget', 'sell-target-price': 'targetPrice' })
+            .forEach(([elId, key]) => { if (p.payload[key] !== undefined) $(elId).value = p.payload[key]; });
+        }
+        updatePlannerAll();
+        showToast(`โหลดแผน ${p.ticker} แล้ว`);
+      } else if (delBtn) {
+        state.plans = state.plans.filter(x => x.id !== delBtn.dataset.delPlan);
+        await cloudDel('plans', delBtn.dataset.delPlan);
+        renderSavedPlans();
+      }
+    });
+
+    $('add-journal-btn').addEventListener('click', async () => {
+      const ticker = ($('jf-ticker').value || '').trim().toUpperCase();
+      const shares = parseFloat($('jf-shares').value) || 0;
+      const price = parseFloat($('jf-price').value) || 0;
+      if (!ticker || shares <= 0 || price <= 0) return showToast('กรุณากรอกชื่อหุ้น จำนวน และราคาให้ครบ', 'error');
+      const entry = {
+        id: 'j_' + Date.now(),
+        date: $('jf-date').value || new Date().toISOString().slice(0, 10),
+        ticker, action: $('jf-action').value, shares, price,
+        realizedPL: parseFloat($('jf-pl').value) || 0,
+        reason: $('jf-reason').value.trim(),
+        createdAt: Date.now()
+      };
+      state.journal.unshift(entry);
+      await cloudSet('journal', entry.id, entry);
+      $('jf-pl').value = ''; $('jf-reason').value = '';
+      renderJournal();
+      showToast(`บันทึกการเทรด ${ticker} เรียบร้อยแล้ว`);
+    });
+
+    $('journal-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-del-journal]');
+      if (!btn) return;
+      state.journal = state.journal.filter(x => x.id !== btn.dataset.delJournal);
+      await cloudDel('journal', btn.dataset.delJournal);
+      renderJournal();
+    });
+
+    // Init
+    $('jf-date').value = new Date().toISOString().slice(0, 10);
+    window.addEventListener('resize', () => {
+      if (state.mainTab === 'planner') drawCandlestickChart();
+      if (state.mainTab === 'portfolio') renderPortfolio();
+    });
+
+    window.onload = function () {
+      updatePlannerAll();
+      renderPortfolio();
+      renderAlerts();
+      renderWatchedPrices();
+      renderSavedPlans();
+      renderJournal();
+      initFirebase();
+    };
+  </script>
+</body>
+</html>
